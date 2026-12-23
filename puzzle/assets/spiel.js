@@ -9,7 +9,8 @@ const E = Object.assign({ bild: "kamin", teile: 6, vorlage: .38, hilfe: true }, 
 if (!TEILE[E.teile]) E.teile = 6;
 const merken = () => { try { localStorage.setItem("puzzle", JSON.stringify(E)); } catch (e) { } };
 const mischen = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-let fotos = [];
+let fotos = [], foto = null; // Ordner des Personals: [{id, name}], die Bilddaten kommen erst beim Puzzeln
+const FOTO_SYMBOL = "data:image/svg+xml;charset=utf-8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 90"><rect width="120" height="90" fill="#5a3a1e"/><rect x="18" y="12" width="84" height="66" rx="4" fill="#fff8ec"/><rect x="24" y="18" width="72" height="54" fill="#9fc6dd"/><path d="M24 72l22-30 16 20 9-11 25 21z" fill="#5c8a4a"/><circle cx="80" cy="32" r="8" fill="#ffd27a"/></svg>');
 for (const s of Object.values(SZENEN)) s.url = alsBild(s.bild());
 
 // ---------- Seiten ----------
@@ -36,21 +37,22 @@ function uhr() {
 uhr(); setInterval(uhr, 5000);
 
 // ---------- Startseite ----------
-const motiv = k => SZENEN[k] || fotos.find(f => f.id === k);
 function wahlKnopf(inhalt, an, tun) {
   const b = document.createElement("button");
   b.className = "wahl"; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", an); b.append(...[].concat(inhalt)); b.onclick = tun;
   return b;
 }
 function startBauen() {
-  if (!motiv(E.bild)) E.bild = "kamin";
-  $("bilder").replaceChildren(...[...fotos.map(f => [f.id, f]), ...Object.entries(SZENEN)].map(([k, m]) => {
+  if (!SZENEN[E.bild] && !(E.bild === "fotos" && fotos.length)) E.bild = "kamin";
+  $("bilder").classList.toggle("mitFotos", fotos.length > 0);
+  $("bilder").replaceChildren(...[...Object.entries(SZENEN), ...(fotos.length ? [["fotos", { name: "Eigene Fotos", url: FOTO_SYMBOL }]] : [])].map(([k, m]) => {
     const i = new Image(), s = document.createElement("span"); i.src = m.url; i.alt = ""; i.draggable = false; s.textContent = m.name;
     return wahlKnopf([i, s], k === E.bild, () => { E.bild = k; merken(); startBauen(); });
   }));
   $("anzahl").replaceChildren(...Object.keys(TEILE).map(n => wahlKnopf(n, +n === E.teile, () => { E.teile = +n; merken(); startBauen(); })));
 }
-$("los").onclick = $("nochmal").onclick = () => spielen();
+$("los").onclick = () => spielen();
+$("nochmal").onclick = () => spielen(true);
 $("anderes").onclick = $("zurueck").onclick = () => zeige("start");
 $("beenden").onclick = schliessen;
 if (!G) $("beenden").style.visibility = "hidden";
@@ -61,10 +63,33 @@ const sage = t => { $("ansage").textContent = t; };
 const laden = url => new Promise((r, x) => { const i = new Image(); i.onload = () => r(i); i.onerror = x; i.src = url; });
 const AUFTAKT = "Schieben Sie ein Teil auf seinen Platz im Bild.";
 
-async function spielen() {
-  const r = ++runde, m = motiv(E.bild);
-  P = null; zeige("spiel"); $("lage").replaceChildren(); $("brett").width = 0; sage("");
-  let bild; try { bild = await laden(m.url); } catch (e) { sage("Das Bild lässt sich gerade nicht öffnen."); return; }
+// ---------- Eigene Fotos ----------
+const warten = new Map();
+// Antworten der Android-App
+window.fotosDa = l => { fotos = l; if (seite === "start") startBauen(); if (seite === "personal") personalBauen(); };
+window.fotoDa = (id, daten) => { const w = warten.get(id); warten.delete(id); if (w) w(daten); };
+const holeFoto = f => f.url ? Promise.resolve(f.url) : new Promise(r => { warten.set(f.id, r); G.foto(f.id); });
+// Dateiname als Bildunterschrift („Oma Erna.jpg“), aber keine Kameranamen wie IMG_2034
+function fotoName(n) {
+  n = n.replace(/\.[^.]+$/, "").replace(/_+/g, " ").trim();
+  return /\d{3}|^(img|dsc|pxl|image|foto|bild|screenshot|photo)\b/i.test(n) ? "" : n;
+}
+let gezeigt = []; // jedes Foto kommt einmal dran, bevor sich eines wiederholt
+async function naechstesFoto(wieder) {
+  if (wieder && foto) return foto;
+  const l = mischen(fotos.slice()).sort((a, b) => gezeigt.indexOf(a.id) - gezeigt.indexOf(b.id));
+  for (const f of l) {
+    const url = await holeFoto(f); if (!url) continue;
+    try { await laden(url); } catch (e) { continue; }
+    gezeigt = [...gezeigt.filter(i => i !== f.id), f.id]; return foto = { url, satz: fotoName(f.name) };
+  }
+  return null;
+}
+
+async function spielen(wieder) {
+  const r = ++runde;
+  P = null; zeige("spiel"); $("lage").replaceChildren(); $("brett").width = 0; sage(E.bild === "fotos" ? "Das Foto wird geholt …" : "");
+  let m, bild; try { m = SZENEN[E.bild] || await naechstesFoto(wieder); bild = await laden(m.url); } catch (e) { sage("Das Bild lässt sich gerade nicht öffnen."); return; }
   if (r !== runde || seite !== "spiel") return;
   const hoch = bild.width < bild.height, [a, b] = TEILE[E.teile], sp = hoch ? b : a, re = hoch ? a : b;
   // Nasen: +1 oder -1 fuer jede Kante zwischen zwei Teilen
@@ -211,19 +236,16 @@ $("personalKnopf").onclick = () => G ? G.personal() : zeige("personal");
 $("fertig").onclick = () => zeige("start");
 window.personalDa = () => zeige("personal");
 window.zurueckTaste = () => { if (seite === "start") schliessen(); else zeige("start"); };
-$("waehlen").onclick = () => $("dateien").click();
-$("weg").onclick = () => { fotos.forEach(f => URL.revokeObjectURL(f.url)); fotos = []; personalBauen(); };
-$("dateien").onchange = e => {
-  const neu = [...e.target.files].map((f, i) => ({ id: "foto" + Date.now() + i, name: "Eigenes Foto", url: URL.createObjectURL(f) }));
-  e.target.value = ""; if (!neu.length) return;
-  fotos = [...fotos, ...neu].slice(-6); E.bild = fotos[fotos.length - 1].id; personalBauen();
-};
+$("waehlen").onclick = () => G ? G.ordnerWaehlen() : $("dateien").click();
+$("weg").onclick = () => { if (G) G.ordnerWeg(); foto = null; fotosDa([]); };
+$("dateien").onchange = e => { const l = [...e.target.files].map((f, i) => ({ id: i, name: f.name, url: URL.createObjectURL(f) })); if (l.length) { E.bild = "fotos"; gezeigt = []; fotosDa(l); } };
 const SCHALTER = [
   ["vorlage", "Vorlage im Bild", "Wie deutlich das Bild auf dem leeren Brett zu sehen ist. Deutlich ist am leichtesten.", [[.38, "Deutlich"], [.16, "Blass"], [0, "Keine"]]],
   ["hilfe", "Sanfte Hilfe", "Passiert 12 Sekunden nichts, leuchten ein Teil und sein Platz langsam auf.", [[true, "An"], [false, "Aus"]]],
 ];
 function personalBauen() {
-  $("fotoStand").textContent = fotos.length ? (fotos.length === 1 ? "Ein Foto steht" : fotos.length + " Fotos stehen") + " auf der Startseite bei den Bildern." : "Zum Beispiel Familie, Haustier oder das alte Zuhause, bis zu sechs. Die Fotos bleiben auf dem Gerät.";
+  $("fotoStand").textContent = fotos.length ? (fotos.length === 1 ? "Ein Foto" : fotos.length + " Fotos") + " gefunden, auf der Startseite unter „Eigene Fotos“. Jede Runde zeigt ein anderes."
+    : "Zum Beispiel Familie, Haustier oder das alte Zuhause. Der Dateiname steht am Ende unter dem Bild („Oma Erna.jpg“). Die Fotos bleiben auf dem Gerät.";
   $("weg").hidden = !fotos.length;
   $("schalter").replaceChildren(...SCHALTER.map(([k, titel, text, werte]) => {
     const p = document.createElement("div"), r = document.createElement("div");
@@ -233,3 +255,4 @@ function personalBauen() {
   }));
 }
 zeige("start");
+if (G) G.fotoListe();
