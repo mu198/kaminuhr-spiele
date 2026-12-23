@@ -5,7 +5,7 @@ Ruhige Spiele im Stil der [Kaminuhr](https://github.com/mu198/kaminuhr), gedacht
 | Ordner | Spiel |
 |---|---|
 | `suchspiel/` | „Was ist anders?“: auf einem Bild etwas finden, das nicht passt, oder zwei Bilder vergleichen |
-| `puzzle/` | Puzzle (in Arbeit) |
+| `puzzle/` | Puzzle mit 2 bis 20 großen Teilen, sechs gezeichnete Bilder oder eigene Fotos |
 
 Jedes Spiel ist eine eigene Android-App (ab Android 7.1) ohne eine einzige Berechtigung, auch ohne Internet. Die APK-Dateien liegen unter [Releases](../../releases). Zum Ausprobieren im Browser genügt beim Suchspiel `suchspiel/assets/index.html`.
 
@@ -23,3 +23,12 @@ Neue Bilder und Unterschiede kommen in `suchspiel/assets/szenen.js` dazu, der Au
 Bilder: Egon, Carlo und Waldi aus der Kaminuhr, dazu Fluent Emoji von Microsoft (MIT, siehe `suchspiel/assets/BILDER-LIZENZ.txt`).
 
 Paket `de.mu1989.kaminuhr.suchspiel`. Die Einstellungen unter „Personal“ fragen nach der PIN des Tablets, wenn eine Bildschirmsperre eingerichtet ist.
+
+## Puzzle
+
+- 2, 4, 6, 12 oder 20 Teile, nie gedreht. Teile mit dem Finger schieben oder erst das Teil, dann den Platz antippen. Mehrere Personen können gleichzeitig schieben.
+- Sechs Bilder: Kamin, Garten, Herbstwald, Winterdorf, See und Kaffeetafel. Eigene Fotos lassen sich unter „Personal“ wählen, im Browser bleiben sie nur bis zum Schließen.
+- Das Bild ist blass als Vorlage zu sehen. Passiert 12 Sekunden nichts, leuchten ein Teil und sein Platz auf. Beides ist unter „Personal“ einstellbar.
+- Zum Schluss erscheint eine Frage zum Erzählen.
+
+Neue Bilder kommen in `puzzle/bilder.js` dazu (gezeichnet, 1200 × 900). Die Figuren in `puzzle/tiere.js` stammen aus der Kaminuhr.
