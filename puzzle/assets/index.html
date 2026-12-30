@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kaminuhr Puzzle</title>
-<meta name="claude:search" content="Kaminuhr Puzzle: ein ruhiges Legespiel auf Deutsch mit 2 bis 20 großen Teilen. Teile mit dem Finger ins Bild schieben oder antippen. Sechs gezeichnete Bilder wie Kamin, Garten, Herbstwald, Winterdorf, See und Kaffeetafel oder eigene Fotos. Dunkles Holz und Kaminlicht.">
+<meta name="claude:search" content="Kaminuhr Puzzle: ein ruhiges Legespiel auf Deutsch mit 2 bis 20 großen Teilen. Ein Teil antippen, dann seinen Platz im Bild antippen. Sechs gezeichnete Bilder wie Kamin, Garten, Herbstwald, Winterdorf, See und Kaffeetafel oder eigene Fotos. Dunkles Holz und Kaminlicht.">
 <style>
   /* Farben und Raum wie in der Kaminuhr: Holz, Kaminlicht, Creme */
   :root { --creme: #ffe9cc; --gold: #ffd27a; --rand: #7a4a2a; --e: 1vmin; }
@@ -57,6 +57,10 @@
   .teil.liegt { pointer-events: none; z-index: 1; }
   .teil.gewaehlt, .teil.hilfe, .teil.sitzt { filter: drop-shadow(0 0 4px #ffd27a) drop-shadow(0 0 14px #ffb83c); }
   .teil.gewaehlt, .teil.hilfe { z-index: 4; } .teil.sitzt { z-index: 3; }
+  .teil.gewaehlt { filter: drop-shadow(0 0 3px #fff3c4) drop-shadow(0 0 6px #ffd27a) drop-shadow(0 0 20px #ffb020); }
+  /* ein Teil ist in der Hand: der Rahmen leuchtet, hier geht es weiter */
+  #brett.wartet { box-shadow: 0 0 0 calc(1 * var(--e)) #d9902e, 0 0 0 calc(1.4 * var(--e)) var(--gold), 0 0 calc(5 * var(--e)) rgba(255,190,80,.8); }
+  #tisch { touch-action: none; }
   #ziel { position: absolute; overflow: visible; pointer-events: none; z-index: 3; animation: atmen 1.8s ease-in-out infinite alternate; }
   #ziel path { fill: rgba(255,200,90,.35); stroke: #ff9d1e; stroke-width: 7; }
   @keyframes atmen { from { opacity: .15; } to { opacity: 1; } }

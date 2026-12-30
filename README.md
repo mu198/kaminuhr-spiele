@@ -24,9 +24,9 @@ Bilder: Egon, Carlo und Waldi aus der Kaminuhr, dazu Fluent Emoji von Microsoft 
 
 Paket `de.mu1989.kaminuhr.suchspiel`. Die Einstellungen unter „Personal“ fragen nach der PIN des Tablets, wenn eine Bildschirmsperre eingerichtet ist.
 
-## Puzzle (0.1)
+## Puzzle (0.2)
 
-- 2, 4, 6, 12 oder 20 Teile, nie gedreht. Teile mit dem Finger schieben oder erst das Teil, dann den Platz antippen. Mehrere Personen können gleichzeitig schieben.
+- 2, 4, 6, 12 oder 20 Teile, nie gedreht. Ziehen ist nicht nötig: ein Tipp auf das Teil, ein Tipp auf seinen Platz. Knapp daneben gilt auch, und nach einem falschen Platz bleibt das Teil in der Hand. Unter „Personal“ lässt sich das Schieben mit dem Finger dazuschalten.
 - Sechs Bilder: Kamin, Garten, Herbstwald, Winterdorf, See und Kaffeetafel. Unter „Personal“ lässt sich ein Ordner mit eigenen Fotos wählen, jede Runde zeigt ein anderes. Der Dateiname steht am Ende unter dem Bild.
 - Das Bild ist blass als Vorlage zu sehen. Passiert 12 Sekunden nichts, leuchten ein Teil und sein Platz auf. Beides ist unter „Personal“ einstellbar.
 - Zum Schluss erscheint eine Frage zum Erzählen.

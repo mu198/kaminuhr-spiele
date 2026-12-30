@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const G = window.Geraet; // Android-Bruecke; im Browser nicht vorhanden
 
 // ---------- Einstellungen ----------
-const E = Object.assign({ bild: "kamin", teile: 6, vorlage: .38, hilfe: true }, (() => { try { return JSON.parse(localStorage.getItem("puzzle")) || {}; } catch (e) { return {}; } })());
+const E = Object.assign({ bild: "kamin", teile: 6, vorlage: .38, hilfe: true, ziehen: false }, (() => { try { return JSON.parse(localStorage.getItem("puzzle")) || {}; } catch (e) { return {}; } })());
 if (!TEILE[E.teile]) E.teile = 6;
 const merken = () => { try { localStorage.setItem("puzzle", JSON.stringify(E)); } catch (e) { } };
 const mischen = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -61,7 +61,8 @@ if (!G) $("beenden").style.visibility = "hidden";
 let P = null, runde = 0, hilfeUhr;
 const sage = t => { $("ansage").textContent = t; };
 const laden = url => new Promise((r, x) => { const i = new Image(); i.onload = () => r(i); i.onerror = x; i.src = url; });
-const AUFTAKT = "Schieben Sie ein Teil auf seinen Platz im Bild.";
+const auftakt = () => E.ziehen ? "Schieben Sie ein Teil auf seinen Platz im Bild." : "Tippen Sie auf ein Teil.";
+const DANN = "Und jetzt auf seinen Platz im Bild tippen.";
 
 // ---------- Eigene Fotos ----------
 const warten = new Map();
@@ -102,7 +103,7 @@ async function spielen(wieder) {
     const el = document.createElement("canvas"), t = { x, y, el, liegt: false, platz: plaetze[y * sp + x], k: [quer[y][x], laengs[y][x + 1], quer[y + 1][x], laengs[y][x]] };
     el.className = "teil"; el.setAttribute("role", "img"); el.setAttribute("aria-label", "Puzzleteil"); greifbar(t); P.teile.push(t); $("lage").append(el);
   }
-  auslegen(); sage(AUFTAKT); hilfeStellen();
+  auslegen(); sage(auftakt()); hilfeStellen();
 }
 // Umriss eines Teils mit Ecke 0,0. Die Nasen sind symmetrisch, darum passt die Kante von beiden Seiten.
 function umriss(t) {
@@ -166,13 +167,18 @@ function stelle(t) {
 function waehle(t) {
   if (P.gewaehlt) P.gewaehlt.el.classList.remove("gewaehlt");
   P.gewaehlt = t; if (t) t.el.classList.add("gewaehlt");
+  $("brett").classList.toggle("wartet", !!t);
 }
-// Ziehen mit dem Finger, auch mehrere Personen gleichzeitig. Kurzes Antippen waehlt das Teil, der naechste Tipp ins Bild legt es ab.
+// Legen: Ein Tipp nimmt das Teil, der naechste legt es ins Bild. Beides gilt schon beim Aufsetzen des Fingers,
+// Zittern, Wischen, langes Druecken oder ein zweiter Tipp aufs selbe Teil aendern nichts.
+function nimm(t) { if (P.gewaehlt !== t) waehle(t); sage(DANN); }
+// Ziehen gibt es nur, wenn das Personal es einschaltet, dann auch mit mehreren Personen gleichzeitig.
 function greifbar(t) {
   let zug = null; const e = t.el;
   e.addEventListener("pointerdown", ev => {
     if (t.liegt || zug || !P) return;
     ev.preventDefault(); hilfeStellen();
+    if (!E.ziehen) return nimm(t);
     zug = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, mx: t.mx, my: t.my, los: false };
     try { e.setPointerCapture(ev.pointerId); } catch (x) { }
   });
@@ -188,23 +194,26 @@ function greifbar(t) {
     const los = zug.los; zug = null; e.classList.remove("zieht");
     if (!P || !P.teile.includes(t)) return;
     if (abbruch) return stelle(t);
-    if (!los) { waehle(P.gewaehlt === t ? null : t); sage(P.gewaehlt ? "Tippen Sie jetzt auf den Platz im Bild." : AUFTAKT); return; }
+    if (!los) return nimm(t);
     const nah = Math.hypot(t.mx - zielX(t), t.my - zielY(t)) < Math.max(P.w, P.h) * .6;
     const imBild = t.mx > P.bx && t.mx < P.bx + P.bw && t.my > P.by && t.my < P.by + P.bh;
     ablegen(t, nah, imBild);
   };
   e.addEventListener("pointerup", ev => ende(ev)); e.addEventListener("pointercancel", ev => ende(ev, true));
 }
-$("brett").addEventListener("click", ev => {
-  if (!P || !P.gewaehlt) return;
-  const t = P.gewaehlt, r = $("brett").getBoundingClientRect(), x = Math.floor((ev.clientX - r.left) / P.w), y = Math.floor((ev.clientY - r.top) / P.h);
-  hilfeStellen(); if (P.teile.some(a => a.liegt && a.x === x && a.y === y)) return;
-  waehle(null); ablegen(t, x === t.x && y === t.y, true);
+$("tisch").addEventListener("pointerdown", ev => {
+  if (!P || !P.gewaehlt || ev.target.classList.contains("teil")) return;
+  const t = P.gewaehlt, r = $("brett").getBoundingClientRect(), x = (ev.clientX - r.left) / P.w, y = (ev.clientY - r.top) / P.h;
+  // knapp daneben gilt auch: bis zu 30 % einer Teilbreite neben dem richtigen Platz
+  const passt = x > t.x - .3 && x < t.x + 1.3 && y > t.y - .3 && y < t.y + 1.3;
+  if (!passt && (x < 0 || y < 0 || x > P.sp || y > P.re)) return;
+  hilfeStellen(); if (passt) waehle(null); // sonst bleibt das Teil in der Hand, ein weiterer Tipp genuegt
+  ablegen(t, passt, true);
 });
 const LOB = ["Das passt!", "Schön, das sitzt.", "Genau da gehört es hin.", "Wunderbar!"];
 function ablegen(t, passt, imBild) {
   hilfeStellen();
-  if (!passt) { stelle(t); sage(imBild ? "Dieses Teil kommt an einen anderen Platz." : AUFTAKT); return; }
+  if (!passt) { stelle(t); sage(imBild ? P.gewaehlt ? "Noch nicht ganz. Tippen Sie auf einen anderen Platz." : "Dieses Teil kommt an einen anderen Platz." : auftakt()); return; }
   t.liegt = true; stelle(t);
   t.el.classList.add("sitzt"); setTimeout(() => t.el.classList.remove("sitzt"), 1200);
   const rest = P.teile.filter(x => !x.liegt).length;
@@ -240,6 +249,7 @@ $("waehlen").onclick = () => G ? G.ordnerWaehlen() : $("dateien").click();
 $("weg").onclick = () => { if (G) G.ordnerWeg(); foto = null; fotosDa([]); };
 $("dateien").onchange = e => { const l = [...e.target.files].map((f, i) => ({ id: i, name: f.name, url: URL.createObjectURL(f) })); if (l.length) { E.bild = "fotos"; gezeigt = []; fotosDa(l); } };
 const SCHALTER = [
+  ["ziehen", "Teile bewegen", "„Antippen“ ist leichter: ein Tipp auf das Teil, ein Tipp auf seinen Platz. „Auch ziehen“ erlaubt zusätzlich das Schieben mit dem Finger.", [[false, "Antippen"], [true, "Auch ziehen"]]],
   ["vorlage", "Vorlage im Bild", "Wie deutlich das Bild auf dem leeren Brett zu sehen ist. Deutlich ist am leichtesten.", [[.38, "Deutlich"], [.16, "Blass"], [0, "Keine"]]],
   ["hilfe", "Sanfte Hilfe", "Passiert 12 Sekunden nichts, leuchten ein Teil und sein Platz langsam auf.", [[true, "An"], [false, "Aus"]]],
 ];
